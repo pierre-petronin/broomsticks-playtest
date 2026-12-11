@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Broomsticks — Playtest</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #0e0b16;
+      color: #f3ecff;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    main {
+      text-align: center;
+      padding: 2rem;
+      max-width: 440px;
+    }
+    h1 {
+      margin: 0 0 0.5rem;
+      font-size: 2rem;
+      letter-spacing: 0.03em;
+    }
+    p.meta {
+      margin: 0 0 1.75rem;
+      color: #a99bc2;
+      font-size: 0.9rem;
+    }
+    .links {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    a {
+      display: block;
+      padding: 0.95rem 1.4rem;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+    a.primary {
+      background: #7c4dff;
+      color: #fff;
+    }
+    a.primary:hover { background: #6b3af5; }
+    a.secondary {
+      background: #221a35;
+      color: #e4d8ff;
+      border: 1px solid #443568;
+    }
+    a.secondary:hover { background: #2d2346; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Broomsticks</h1>
+    <p class="meta">Build <code>8634661</code> · 2026-12-11 18:32 UTC</p>
+    <div class="links">
+      <a class="primary" href="./web/" data-launch="frame" data-music="1">Play Broomsticks (Release)</a>
+      <a class="secondary" href="./dev/" data-launch="frame" data-music="1">Open Dev Lab</a>
+    </div>
+  </main>
+  <script>
+  (function(){
+    var frame = null;
+    function stopHubAudio(){
+      var pa = window.__broomsticksParentAudio;
+      if (pa && pa.handoff) { try { pa.handoff(); } catch(_e) {} }
+      window.__broomsticksParentAudio = null;
+    }
+    function startHubMusic(baseHref){
+      stopHubAudio();
+      try {
+        var m = localStorage.getItem('broomsticks_audio_mode');
+        if (m === '1' || m === '2') return;
+      } catch(_e) {}
+      try {
+        var mv = 1, uv = 1;
+        try {
+          var a = parseFloat(localStorage.getItem('broomsticks_master_vol'));
+          if (isFinite(a)) mv = Math.max(0, Math.min(1, a));
+          var b = parseFloat(localStorage.getItem('broomsticks_music_vol'));
+          if (isFinite(b)) uv = Math.max(0, Math.min(1, b));
+        } catch(_v) {}
+        var aud = new Audio(baseHref.replace(/\/?$/, '/') + 'title_load.ogg');
+        aud.loop = true;
+        aud.volume = Math.max(0, Math.min(1, 0.3162 * mv * uv));
+        var started = false;
+        var pr = aud.play();
+        if (pr && pr.then) { pr.then(function(){ started = true; }).catch(function(){}); }
+        else { started = true; }
+        window.__broomsticksParentAudio = {
+          handoff: function(){
+            var pos = -1;
+            try {
+              if (started && !aud.paused && isFinite(aud.currentTime)) pos = aud.currentTime;
+              var v0 = aud.volume;
+              setTimeout(function(){
+                var steps = 12, n = 0;
+                var iv = setInterval(function(){
+                  n++;
+                  try { aud.volume = Math.max(0, v0 * (1 - n / steps)); } catch(_e) {}
+                  if (n >= steps) { clearInterval(iv); try { aud.pause(); aud.src = ''; } catch(_e) {} }
+                }, 20);
+              }, 120);
+            } catch(_e) { try { aud.pause(); aud.src = ''; } catch(_e2) {} }
+            window.__broomsticksParentAudio = null;
+            return pos;
+          }
+        };
+      } catch(_e) {}
+    }
+    function launchInFrame(href, withMusic){
+      if (withMusic) startHubMusic(href);
+      var hub = document.querySelector('main');
+      if (hub) hub.style.display = 'none';
+      if (frame) { frame.remove(); frame = null; }
+      frame = document.createElement('iframe');
+      frame.src = href;
+      frame.allow = 'autoplay; fullscreen; gamepad';
+      frame.setAttribute('allowfullscreen', '');
+      frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;background:#0e0b16;z-index:9999;';
+      frame.addEventListener('load', function(){
+        try { frame.focus(); if (frame.contentWindow) frame.contentWindow.focus(); } catch(_e) {}
+      });
+      document.body.appendChild(frame);
+      try { frame.focus(); } catch(_e) {}
+      try { history.pushState({broomsticksFrame: href}, '', '#play'); } catch(_e) {}
+    }
+    window.addEventListener('popstate', function(){
+      if (frame) {
+        stopHubAudio();
+        frame.remove();
+        frame = null;
+        var hub = document.querySelector('main');
+        if (hub) hub.style.display = '';
+      }
+    });
+    document.querySelectorAll('a[data-launch="frame"]').forEach(function(a){
+      a.addEventListener('click', function(e){
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        launchInFrame(a.getAttribute('href'), a.getAttribute('data-music') === '1');
+      });
+    });
+  })();
+  </script>
+</body>
+</html>
